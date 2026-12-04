@@ -1,8 +1,7 @@
 # FH2-TheLapBoard
 
 Native Windows FH2 mod that records completed Dunsfold Power Laps and sends
-them to [The Lapboard](https://thelapboard.com). Development version 0.1.0;
-not a published binary release.
+them to [The Lapboard](https://thelapboard.com). Version 0.1.1.
 
 ## Requirements
 
@@ -27,7 +26,7 @@ $env:FH2MOD_SDK = 'C:\path\to\fh2-mod-platform\include'
 ```
 
 The build produces `build\TheLapBoard.dll`. The test runner covers capture,
-names, timing, encoding, lifecycle, acknowledgement parsing and the bounded
+names, timing, encoding, lifecycle, startup waiting, acknowledgement parsing and the bounded
 queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
@@ -36,6 +35,8 @@ and does not need a database or hosting account.
 Close the game before replacing a DLL. Copy `build\TheLapBoard.dll` into the
 test/game runner's `fh2-mods` directory. Do not install the separate
 TheLapBoard Trace diagnostic alongside it.
+Capture becomes available after all mods finish initializing; slow loading may
+produce a waiting message in the platform log.
 
 The **Power Lap uploads** setting defaults to On. It sends the raw in-game
 nickname, car ID, official time, checkpoint positions/speeds, observed game
@@ -70,13 +71,9 @@ rejected rather than submitted.
 - This is telemetry, not anti-cheat attestation. No client-side secret can
   prove that data from a modified game is genuine.
 
-The preceding development build was live-tested through native capture,
-HTTPS submission and leaderboard retrieval with two different cars. Both
-stored all 20 checkpoint samples and displayed five splits and an estimated
-line. An exact replay retained the existing best, and a stored lap survived
-an application restart. Queue allocation-failure handling is covered by
-offline tests; the publication-only hardening changes have not yet received
-another live game test.
+The startup-wait fix has been live-tested with successful lap uploads.
+Earlier tests also verified checkpoint storage, five splits, the estimated
+line, retaining existing bests, and persistence across an application restart.
 
 ## Repository boundary
 

@@ -3,6 +3,7 @@
 #include "game_time.h"
 #include "lap_display.h"
 #include "race_lifecycle.h"
+#include "startup_wait.h"
 #include "submission.h"
 #include "upload_ack.h"
 #include <Windows.h>
@@ -17,7 +18,7 @@
 #include <stdexcept>
 
 namespace {
-constexpr char kVersion[] = "0.1.0";
+constexpr char kVersion[] = "0.1.1";
 constexpr uintptr_t kTrackManager = 0x365ad70;
 const FH2ModApi* g_api = nullptr;
 FH2Mod* g_mod = nullptr;
@@ -456,8 +457,13 @@ bool installHooks() {
 }
 
 DWORD runWorker() {
-    if (!g_api->wait_for_mods(30000) || g_api->mod_version("TheLapBoard Trace")) {
-        log("error: mods not ready or TheLapBoard Trace installed; capture disabled");
+    if (!lapboard::WaitForMods(
+            [](unsigned timeout) { return g_api->wait_for_mods(timeout) != 0; },
+            [] { return g_stopping.load(std::memory_order_acquire); },
+            [] { log("waiting for other mods to finish loading; Power Lap capture not ready yet"); }))
+        return 0;
+    if (g_api->mod_version("TheLapBoard Trace")) {
+        log("error: TheLapBoard Trace is installed; capture disabled");
         return 0;
     }
     g_base = reinterpret_cast<uintptr_t>(g_api->wait_for_code(30000));
