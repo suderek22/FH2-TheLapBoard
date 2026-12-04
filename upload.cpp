@@ -37,7 +37,7 @@ UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
         return failure("invalid request", ERROR_INVALID_PARAMETER);
     }
 
-    Handle session(WinHttpOpen(L"TheLapBoard/0.1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    Handle session(WinHttpOpen(L"TheLapBoard/0.1.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session.value) return failure("open session", GetLastError());
     if (!WinHttpSetTimeouts(session.value, 5000, 5000, 10000, 10000))
