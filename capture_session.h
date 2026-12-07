@@ -14,6 +14,7 @@ struct RaceIdentity {
 
 struct CompletedLap {
     std::uint64_t carId = 0;
+    RaceIdentity identity{};
     Lap lap;
 };
 
@@ -28,8 +29,22 @@ public:
 
     CaptureStart Begin(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
                        const void* nitroControl, const ModState& barrelRoll) {
+        return BeginImpl(identity, modsReady, nitroLoaded, nitroControl, barrelRoll, false);
+    }
+
+    CaptureStart BeginTlb2(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
+                           const void* nitroControl, const ModState& barrelRoll) {
+        return BeginImpl(identity, modsReady, nitroLoaded, nitroControl, barrelRoll, true);
+    }
+
+private:
+    CaptureStart BeginImpl(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
+                           const void* nitroControl, const ModState& barrelRoll, bool tlb2) {
         Abort();
-        if (!recorder_.Begin(identity.world, identity.track, identity.route, identity.event))
+        const bool started = tlb2
+            ? recorder_.BeginTlb2(identity.world, identity.track, identity.route, identity.event)
+            : recorder_.Begin(identity.world, identity.track, identity.route, identity.event);
+        if (!started)
             return CaptureStart::WrongEvent;
         const auto block = nitro_.Begin(modsReady, nitroLoaded, nitroControl);
         if (block != NitroBlockResult::BlockRequested && block != NitroBlockResult::NotInstalled) {
@@ -38,11 +53,13 @@ public:
                                                            : CaptureStart::NitroUnavailable;
         }
         nitroLoaded_ = nitroLoaded;
+        identity_ = identity;
         state_ = State::Recording;
         ObserveMods(modsReady, nitroLoaded, barrelRoll);
         return CaptureStart::Started;
     }
 
+public:
     bool ObserveMods(bool modsReady, bool nitroLoaded, const ModState& barrelRoll) {
         if (state_ == State::Idle) return false;
         if (!modsReady || nitroLoaded != nitroLoaded_) {
@@ -76,6 +93,7 @@ public:
             recorder_.Finish(officialTimeMs, lap);
         if (ok) {
             output.carId = carId_;
+            output.identity = identity_;
             output.lap = std::move(lap);
         }
         Abort();
@@ -86,6 +104,7 @@ public:
         recorder_.Reset();
         nitro_.End();
         carId_ = 0;
+        identity_ = {};
         nitroLoaded_ = false;
         state_ = State::Idle;
     }
@@ -94,6 +113,7 @@ private:
     enum class State { Idle, Recording, AwaitingResult };
     NitroBlock nitro_;
     RaceRecorder recorder_;
+    RaceIdentity identity_{};
     std::uint64_t carId_ = 0;
     bool nitroLoaded_ = false;
     State state_ = State::Idle;

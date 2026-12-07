@@ -1,7 +1,8 @@
 # FH2-TheLapBoard
 
-Native Windows FH2 mod that records completed Dunsfold Power Laps and sends
-them to [The Lapboard](https://thelapboard.com). Version 0.1.1.
+Native Windows FH2 mod that records completed single-lap races and sends
+them to [The Lapboard](https://thelapboard.com). Production version: 0.2.0.
+Preview release candidate: **0.2.0-rc.1**, for the isolated preview service only.
 
 ## Requirements
 
@@ -30,7 +31,29 @@ names, timing, encoding, lifecycle, startup waiting, acknowledgement parsing and
 queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
+To build the v0.2.0-rc.1 preview separately, run `.\build.bat preview`.
+It produces `build\preview\TheLapBoard.dll` without changing the production
+build. `version.h` supplies the mod/resource version and the version used by
+each transport's HTTP user agent. The preview DLL is marked prerelease in
+Windows file properties. The preview has its own mod identity and its **Preview Power Lap uploads**
+setting defaults to Off. It refuses to enable capture if the live uploader or
+wheel probe is loaded and sends TLB2 only to the fixed `/preview/lapboard/v2/laps`
+endpoint. That endpoint and its test tables are deployed and have been tested.
+Enabling the setting sends real player telemetry to that endpoint.
+
+Both builds compare 43 observed physics-part IDs and wheel style against
+runtime stock baselines; missing, conflicting or changing observations reject
+the lap. There are no exceptions for cosmetic parts: changed bumpers or wheels
+count as modified. The tester accepted the stock/modified gameplay checks,
+including additional checks after the modded-car report was resolved as an
+upload-setting mistake. This does not establish coverage of every upgrade or
+mod combination, and **tuning is not checked in v0.2.0**. Production and
+preview accept single-lap races in environment 10000 and send their actual
+track and event IDs; the website decides which events it supports.
+
 ## Install and use
+
+### Production v0.2.0
 
 Close the game before replacing a DLL. Copy `build\TheLapBoard.dll` into the
 test/game runner's `fh2-mods` directory. Do not install the separate
@@ -38,22 +61,48 @@ TheLapBoard Trace diagnostic alongside it.
 Capture becomes available after all mods finish initializing; slow loading may
 produce a waiting message in the platform log.
 
-The **Power Lap uploads** setting defaults to On. It sends the raw in-game
-nickname, car ID, official time, checkpoint positions/speeds, observed game
-time/weather, aid status and runtime versions to the public leaderboard.
+The **Power Lap uploads** setting defaults to On. It sends TLB2 to the fixed
+`/lapboard/v2/laps` endpoint with the live `TheLapBoard/0.2.0` user agent.
+Payloads include the observed stock/modified status (`carMod`) and
+`altCarId: null`, as well as the actual environment, track and event IDs.
+The mod sends the raw in-game nickname, car ID, official time, checkpoint
+positions/speeds, observed game time/weather, aid status and runtime versions.
 Turn it Off before a race to prevent capture; turning it Off during a run
 rejects that unfinished run. There is no account or configured-name fallback.
 
-Run the Dunsfold Power Lap offline. The mod requires world 10000, race track
-10075, route 5075, event 90750, and HUD current/total laps equal to 1.
-All 20 checkpoints must arrive in order, followed by the finish gate and the
-separate official Best Lap result. Incomplete or inconsistent captures are
-rejected rather than submitted.
+Run supported environment 10000 events offline. The race must have positive
+track and event IDs, a nonnegative route, and HUD current/total laps equal to
+1; the receiver decides which events it accepts. All 20 checkpoints must
+arrive in order, followed by the finish gate and the separate official Best
+Lap result. Incomplete or inconsistent captures are rejected rather than
+submitted.
+The current live policy accepts environment 10000, runtime track 10075 and
+event 90750 (the Dunsfold Power Lap).
+
+### Preview v0.2.0-rc.1
+
+Close the test game before replacing a DLL. Use `build\preview\TheLapBoard.dll`,
+renamed to `TheLapBoardPreview.dll`, or the identically named DLL in the
+preview release package. Copy it into the test runner's `fh2-mods` directory.
+Do not install a second copy under another filename. Disable the production
+uploader, trace diagnostic and wheel probe before starting the preview.
+Enable **Preview Power Lap uploads** for each new game process before a race;
+it deliberately starts Off.
+
+TLB2 includes the runtime environment, track and event, `carMod` (0 for observed
+stock parts, 1 for modified) and `altCarId: null`. The receiver independently
+retains the player's best per car on All Cars and Stock Cars. A slower stock
+lap can improve Stock Cars without replacing a faster modified All Cars lap.
+Historical laps with unknown modification status are not treated as stock.
+Both websites default to Stock Cars. Existing production TLB1 times remain
+on All Cars; their modification status is unknown, so Stock Cars starts empty
+and is populated by verified v0.2.0 submissions. The production receiver keeps
+the v1 endpoint for older clients without treating their laps as stock.
 
 ## Behaviour and limitations
 
-- Only single-lap Dunsfold Power Laps are supported. Bucket List submissions
-  and multi-lap races are not implemented.
+- Only single-lap races in environment 10000 are supported. Bucket List
+  submissions and multi-lap races are not implemented.
 - Positions and speeds are captured at checkpoints only. No continuous
   driving line is recorded; the website labels its smoothed line as estimated.
 - Nitro is blocked by a best-effort request while recording. The mod releases
@@ -62,6 +111,8 @@ rejected rather than submitted.
 - The HTTPS sender verifies certificates, refuses redirects and bounds
   request/response sizes. Only HTTP 200 with the exact `saved` or `unchanged`
   acknowledgement is accepted. Queue acceptance alone is not success.
+  For HTTP errors, a bounded, single-line receiver validation message is
+  included in the platform log when the receiver provides one.
 - The volatile queue holds at most four outstanding requests/results, has
   preallocated slots, and reports allocation failures. There is no disk queue
   or automatic retry. Abrupt game termination can lose pending requests.
@@ -74,6 +125,13 @@ rejected rather than submitted.
 The startup-wait fix has been live-tested with successful lap uploads.
 Earlier tests also verified checkpoint storage, five splits, the estimated
 line, retaining existing bests, and persistence across an application restart.
+Preview validation additionally covered independent stock/general bests and
+all four Discord notification types with an isolated test application.
+Local HTTP receiver/native-log simulations verified rejection feedback for
+an unknown car, unsupported track and TrackLoader older than 0.7.5. The minimum
+version is for TrackLoader; the receiver does not enforce a map-version minimum.
+The RC metadata/transport changes passed offline tests; this RC has not been
+loaded in-game. The production TLB2 build has not been validated in-game.
 
 ## Repository boundary
 

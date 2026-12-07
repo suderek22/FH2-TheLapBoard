@@ -1,8 +1,15 @@
 #include <windows.h>
+#include "version.h"
 
 1 VERSIONINFO
- FILEVERSION 0,1,1,0
- PRODUCTVERSION 0,1,1,0
+ FILEVERSION TLB_FILE_VERSION
+ PRODUCTVERSION TLB_FILE_VERSION
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef THELAPBOARD_PREVIEW
+ FILEFLAGS VS_FF_PRERELEASE
+#else
+ FILEFLAGS 0
+#endif
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_DLL
 BEGIN
@@ -11,12 +18,21 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "suderek"
+#ifdef THELAPBOARD_PREVIEW
+            VALUE "FileDescription", "TheLapBoard Preview for Forza Horizon 2"
+#else
             VALUE "FileDescription", "TheLapBoard for Forza Horizon 2"
-            VALUE "FileVersion", "0.1.1"
+#endif
+            VALUE "FileVersion", TLB_VERSION_TEXT
+#ifdef THELAPBOARD_PREVIEW
+            VALUE "InternalName", "TheLapBoardPreview"
+            VALUE "OriginalFilename", "TheLapBoardPreview.dll"
+#else
             VALUE "InternalName", "TheLapBoard"
             VALUE "OriginalFilename", "TheLapBoard.dll"
+#endif
             VALUE "ProductName", "TheLapBoard"
-            VALUE "ProductVersion", "0.1.1"
+            VALUE "ProductVersion", TLB_VERSION_TEXT
         END
     END
     BLOCK "VarFileInfo"

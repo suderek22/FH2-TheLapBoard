@@ -1,0 +1,15 @@
+#pragma once
+
+#define TLB_PRODUCTION_VERSION_TEXT "0.2.0"
+#define TLB_PREVIEW_VERSION_TEXT "0.2.0-rc.1"
+
+#define TLB_WIDE_IMPL(value) L##value
+#define TLB_WIDE(value) TLB_WIDE_IMPL(value)
+
+#ifdef THELAPBOARD_PREVIEW
+#define TLB_FILE_VERSION 0,2,0,1
+#define TLB_VERSION_TEXT TLB_PREVIEW_VERSION_TEXT
+#else
+#define TLB_FILE_VERSION 0,2,0,0
+#define TLB_VERSION_TEXT TLB_PRODUCTION_VERSION_TEXT
+#endif

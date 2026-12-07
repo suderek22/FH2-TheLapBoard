@@ -6,6 +6,7 @@
 !/build.bat
 !/test.bat
 !/version.rc
+!/version.h
 !/TheLapBoard.cpp
 !/capture_session.h
 !/game_name.h
@@ -14,6 +15,7 @@
 !/nitro_block.h
 !/race_lifecycle.h
 !/race_recorder.h
+!/stock_parts.h
 !/startup_wait.h
 !/submission.h
 !/tlb1.h
@@ -26,11 +28,13 @@
 !/test_nitro_block.cpp
 !/test_race_lifecycle.cpp
 !/test_race_recorder.cpp
+!/test_stock_parts.cpp
 !/test_startup_wait.cpp
 !/test_submission.cpp
 !/test_tlb1.cpp
 !/test_upload_ack.cpp
 !/test_upload_queue.cpp
+!/test_upload_transport.cpp
 
 # Never publish build output, local configuration, keys or live probes.
 /build/
