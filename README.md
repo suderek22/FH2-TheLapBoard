@@ -31,9 +31,10 @@ queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
 The development branch also tests TLB2 encoding and comparison of the 43
-observed physics-part IDs. For v0.2.0, tuning is not checked. Other upgrade
-categories still need verification before a matching snapshot can classify a
-car as stock. Neither TLB2 nor the comparison is connected to capture or uploads.
+observed physics-part IDs and wheel style. For v0.2.0, tuning is not checked.
+Other upgrade categories still need verification before a matching snapshot can
+classify a car as stock. Neither TLB2 nor the comparison is connected to
+capture or uploads.
 
 ## Install and use
 
