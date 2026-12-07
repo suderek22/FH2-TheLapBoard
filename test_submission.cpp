@@ -24,6 +24,8 @@ static void capture(CaptureSession& session, bool nitro = false) {
 
 int main(int argc, char** argv) {
     const bool sample = argc == 2 && std::string(argv[1]) == "--sample";
+    const bool stockSample = argc == 2 && std::string(argv[1]) == "--tlb2-stock";
+    const bool modifiedSample = argc == 2 && std::string(argv[1]) == "--tlb2-modified";
     SubmissionMetadata metadata{9999, "PipelineDriver", "2.9.1", "0.7.5-rc7",
                                 "0.7.4", "0.1.0", "13:30", "clear"};
     std::promise<std::string> sent;
@@ -57,6 +59,44 @@ int main(int argc, char** argv) {
     assert(invalid.status == SubmissionStatus::EncodingFailed && !invalid.error.empty());
     assert(!nitroBlocked);
     assert(FinishAndQueue(session, 21000, metadata, queue).status == SubmissionStatus::CaptureRejected);
+
+    metadata.playerName = "PipelineDriver";
+    for (const auto mod : {CarMod::Stock, CarMod::Modified}) {
+        std::promise<std::string> previewSent;
+        auto previewBody = previewSent.get_future();
+        UploadQueue previewQueue([&](const std::string& value) {
+            previewSent.set_value(value);
+            UploadResult result;
+            result.outcome = UploadOutcome::HttpResponse;
+            result.httpStatus = 200;
+            return result;
+        });
+        const Tlb2Fields invalidFields{10000, 10075, 90750, CarMod::Unavailable};
+        capture(session, true);
+        const auto unavailable = FinishAndQueueTlb2(session, 21000, metadata, invalidFields, previewQueue);
+        assert(unavailable.status == SubmissionStatus::EncodingFailed && !unavailable.error.empty());
+        assert(!nitroBlocked && previewBody.wait_for(0s) == std::future_status::timeout);
+
+        const Tlb2Fields wrongEvent{10000, 10076, 90750, mod};
+        capture(session, true);
+        const auto mismatch = FinishAndQueueTlb2(session, 21000, metadata, wrongEvent, previewQueue);
+        assert(mismatch.status == SubmissionStatus::EncodingFailed && !mismatch.error.empty());
+        assert(!nitroBlocked && previewBody.wait_for(0s) == std::future_status::timeout);
+
+        const Tlb2Fields fields{10000, 10075, 90750, mod};
+        capture(session, true);
+        const auto result = FinishAndQueueTlb2(session, 21000, metadata, fields, previewQueue);
+        assert(result.status == SubmissionStatus::Queued && result.id && !nitroBlocked);
+        assert(previewBody.wait_for(5s) == std::future_status::ready);
+        const auto previewJson = previewBody.get();
+        assert(previewJson.find("\"format\":\"TLB2\",\"environment\":10000,\"track\":10075,\"event\":90750") != std::string::npos);
+        assert(previewJson.find("\"carId\":2034,\"carMod\":" +
+                                std::to_string(static_cast<unsigned>(mod)) + ",\"altCarId\":null") != std::string::npos);
+        if ((stockSample && mod == CarMod::Stock) || (modifiedSample && mod == CarMod::Modified)) {
+            std::cout << previewJson;
+            return 0;
+        }
+    }
 
     std::promise<void> started, release;
     auto startedFuture = started.get_future();

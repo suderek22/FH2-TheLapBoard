@@ -32,6 +32,8 @@ int main() {
     gates(session);
     assert(session.Finish(21000, result));
     assert(result.carId == 2034 && result.lap.timeMs == 21000);
+    assert(result.identity.world == 10000 && result.identity.track == 10075 &&
+           result.identity.route == 5075 && result.identity.event == 90750);
     assert(result.lap.nitroInitialized && result.lap.nitroBlockRequested && !result.lap.nitroUsedKnown);
     assert(calls.size() == 2 && calls[0].owner == "TheLapBoard" && calls[0].blocked == 1 &&
            calls[1].owner == "TheLapBoard" && calls[1].blocked == 0);
@@ -60,4 +62,16 @@ int main() {
     gates(session);
     assert(session.Finish(21000, result));
     assert(!result.lap.nitroInitialized && result.lap.nitroUsedKnown && !result.lap.nitroBlockRequested);
+
+    assert(session.BeginPreview({10001, 10075, 5075, 90750}, true, false, nullptr, barrel) ==
+           CaptureStart::WrongEvent);
+    assert(session.BeginPreview({10000, 0, 5075, 90750}, true, false, nullptr, barrel) ==
+           CaptureStart::WrongEvent);
+    assert(session.BeginPreview({10000, 10076, 0, 90751}, true, false, nullptr, barrel) ==
+           CaptureStart::Started);
+    gates(session);
+    assert(session.Finish(21000, result));
+    assert(result.identity.track == 10076 && result.identity.event == 90751);
+    assert(session.Begin({10000, 10076, 0, 90751}, true, false, nullptr, barrel) ==
+           CaptureStart::WrongEvent);
 }

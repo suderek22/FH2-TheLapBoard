@@ -22,5 +22,10 @@ for %%T in (submission upload_queue) do (
     if errorlevel 1 exit /b 1
     echo %%T: PASS
 )
+cl /nologo /O2 /W4 /EHsc /std:c++17 /utf-8 /UNDEBUG /Fo"build\\" test_upload_transport.cpp /Fe:build\test_upload_transport.exe
+if errorlevel 1 exit /b 1
+build\test_upload_transport.exe
+if errorlevel 1 exit /b 1
+echo upload_transport: PASS
 echo All offline native tests passed. No network requests were made.
 exit /b 0

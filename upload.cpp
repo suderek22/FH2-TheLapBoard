@@ -25,10 +25,9 @@ UploadResult failure(const char* stage, DWORD error) {
     result.systemError = error;
     return result;
 }
-}
-
-UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
-                          const std::wstring& path, const std::string& body) {
+UploadResult postHttps(const std::wstring& host, unsigned short port,
+                       const std::wstring& path, const std::string& body,
+                       const wchar_t* headers) {
     if (host.empty() || !port || path.empty() || path[0] != L'/' ||
         host.find_first_of(L"\r\n/\\") != std::wstring::npos ||
         host.find(L'\0') != std::wstring::npos ||
@@ -52,7 +51,6 @@ UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
     if (!WinHttpSetOption(request.value, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof disabled))
         return failure("disable redirects", GetLastError());
 
-    constexpr wchar_t headers[] = L"Content-Type: application/json\r\nX-LapBoard-Format: TLB1\r\n";
     const auto size = static_cast<DWORD>(body.size());
     if (!WinHttpSendRequest(request.value, headers, static_cast<DWORD>(-1),
                             const_cast<char*>(body.data()), size, size, 0))
@@ -79,6 +77,18 @@ UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
     result.httpStatus = status;
     result.body = std::move(response);
     return result;
+}
+}
+
+UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
+                          const std::wstring& path, const std::string& body) {
+    return postHttps(host, port, path, body,
+                     L"Content-Type: application/json\r\nX-LapBoard-Format: TLB1\r\n");
+}
+
+UploadResult PostPreviewTlb2Https(const std::string& body) {
+    return postHttps(L"thelapboard.com", 443, L"/preview/lapboard/v2/laps", body,
+                     L"Content-Type: application/json\r\nX-LapBoard-Format: TLB2\r\n");
 }
 
 UploadQueue::UploadQueue(Sender sender) : sender_(std::move(sender)) {

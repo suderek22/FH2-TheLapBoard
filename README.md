@@ -30,11 +30,21 @@ names, timing, encoding, lifecycle, startup waiting, acknowledgement parsing and
 queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
-The development branch also tests TLB2 encoding and comparison of the 43
-observed physics-part IDs and wheel style. For v0.2.0, tuning is not checked.
-Other upgrade categories still need verification before a matching snapshot can
-classify a car as stock. Neither TLB2 nor the comparison is connected to
-capture or uploads.
+To build the experimental v0.2.0 preview separately, run `.\build.bat preview`.
+It produces `build\preview\TheLapBoard.dll` without changing the production
+build. The preview has its own mod identity and its **Preview Power Lap uploads**
+setting defaults to Off. It refuses to enable capture if the live uploader or
+wheel probe is loaded and sends TLB2 only to the fixed `/preview/lapboard/v2/laps`
+endpoint. Do not install it until the isolated preview endpoint and test tables
+are ready. Enabling the setting sends real player telemetry to that endpoint.
+
+Preview capture compares 43 observed physics-part IDs and wheel style against
+runtime stock baselines; missing, conflicting or changing observations reject
+the lap. These checks are experimental: other upgrade categories still need
+verification, and tuning is not checked in v0.2.0. The preview accepts
+single-lap races in environment 10000 and sends their actual track and event
+IDs; the website decides which events it supports. Production capture and
+TLB1 restrictions are unchanged.
 
 ## Install and use
 

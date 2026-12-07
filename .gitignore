@@ -33,6 +33,7 @@
 !/test_tlb1.cpp
 !/test_upload_ack.cpp
 !/test_upload_queue.cpp
+!/test_upload_transport.cpp
 
 # Never publish build output, local configuration, keys or live probes.
 /build/

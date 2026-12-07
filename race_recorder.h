@@ -59,6 +59,13 @@ public:
         return true;
     }
 
+    bool BeginPreview(int world, int raceTrack, int route, int event) {
+        Reset();
+        if (world != 10000 || raceTrack <= 0 || route < 0 || event <= 0) return false;
+        recording_ = true;
+        return true;
+    }
+
     void ObserveMods(const ModObservation& mods) {
         if (!recording_) return;
         if (!ValidModState(mods.nitro) || !ValidModState(mods.barrelRoll) ||
