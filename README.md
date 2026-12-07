@@ -30,6 +30,11 @@ names, timing, encoding, lifecycle, startup waiting, acknowledgement parsing and
 queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
+The development branch also tests comparison of the 43 observed physics-part
+IDs. Matching parts alone does not establish that a car is stock: tuning and
+other modifications still need verification. This comparison is not yet
+connected to capture or submissions.
+
 ## Install and use
 
 Close the game before replacing a DLL. Copy `build\TheLapBoard.dll` into the

@@ -8,7 +8,7 @@ if errorlevel 1 exit /b 1
 if not exist build mkdir build
 cl /nologo /c /O2 /W4 /EHsc /std:c++17 /utf-8 upload.cpp /Fo"build\upload-test.obj"
 if errorlevel 1 exit /b 1
-for %%T in (race_recorder capture_session game_time game_name nitro_block tlb1 race_lifecycle startup_wait upload_ack) do (
+for %%T in (race_recorder capture_session game_time game_name nitro_block stock_parts tlb1 race_lifecycle startup_wait upload_ack) do (
     cl /nologo /O2 /W4 /EHsc /std:c++17 /utf-8 /UNDEBUG /Fo"build\\" test_%%T.cpp /Fe:build\test_%%T.exe
     if errorlevel 1 exit /b 1
     build\test_%%T.exe

@@ -14,6 +14,7 @@
 !/nitro_block.h
 !/race_lifecycle.h
 !/race_recorder.h
+!/stock_parts.h
 !/startup_wait.h
 !/submission.h
 !/tlb1.h
@@ -26,6 +27,7 @@
 !/test_nitro_block.cpp
 !/test_race_lifecycle.cpp
 !/test_race_recorder.cpp
+!/test_stock_parts.cpp
 !/test_startup_wait.cpp
 !/test_submission.cpp
 !/test_tlb1.cpp
