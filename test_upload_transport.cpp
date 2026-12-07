@@ -3,19 +3,26 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 #include <string>
+#include "upload_ack.h"
 
 namespace {
-std::wstring seenHost, seenPath, seenHeaders;
+std::wstring seenHost, seenPath, seenHeaders, seenUserAgent;
 std::string sent;
 INTERNET_PORT seenPort = 0;
 DWORD flags = 0;
 bool redirected = false, failRedirect = false;
 unsigned requests = 0, reads = 0;
+DWORD responseStatus = 200;
+std::string responseBody = "{\"result\":\"saved\"}";
 HINTERNET handle() { return reinterpret_cast<HINTERNET>(static_cast<uintptr_t>(1)); }
 }
 
-HINTERNET WINAPI fakeOpen(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD) { return handle(); }
+HINTERNET WINAPI fakeOpen(LPCWSTR agent, DWORD, LPCWSTR, LPCWSTR, DWORD) {
+    seenUserAgent = agent;
+    return handle();
+}
 BOOL WINAPI fakeClose(HINTERNET) { return TRUE; }
 HINTERNET WINAPI fakeConnect(HINTERNET, LPCWSTR name, INTERNET_PORT value, DWORD) {
     seenHost = name;
@@ -47,15 +54,14 @@ BOOL WINAPI fakeSend(HINTERNET, LPCWSTR value, DWORD, LPVOID body,
 BOOL WINAPI fakeReceive(HINTERNET, LPVOID) { return TRUE; }
 BOOL WINAPI fakeQuery(HINTERNET, DWORD info, LPCWSTR, LPVOID buffer, LPDWORD size, LPDWORD) {
     assert(info == (WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER) && *size == sizeof(DWORD));
-    *static_cast<DWORD*>(buffer) = 200;
+    *static_cast<DWORD*>(buffer) = responseStatus;
     return TRUE;
 }
 BOOL WINAPI fakeRead(HINTERNET, LPVOID buffer, DWORD capacity, LPDWORD count) {
-    constexpr char response[] = "{\"result\":\"saved\"}";
     if (reads++ == 0) {
-        assert(capacity >= sizeof(response) - 1);
-        std::memcpy(buffer, response, sizeof(response) - 1);
-        *count = sizeof(response) - 1;
+        assert(capacity >= responseBody.size());
+        std::memcpy(buffer, responseBody.data(), responseBody.size());
+        *count = static_cast<DWORD>(responseBody.size());
     } else {
         *count = 0;
     }
@@ -74,24 +80,46 @@ BOOL WINAPI fakeRead(HINTERNET, LPVOID buffer, DWORD capacity, LPDWORD count) {
 #define WinHttpReadData fakeRead
 #include "upload.cpp"
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2) {
+        responseStatus = 400;
+        responseBody = argv[1];
+        auto result = lapboard::PostPreviewTlb2Https("synthetic");
+        result.id = 1;
+        assert(result.outcome == lapboard::UploadOutcome::HttpResponse && result.httpStatus == 400);
+        assert(lapboard::AcknowledgeUpload(result) == lapboard::UploadAck::Failed);
+        const auto line = lapboard::ReceiverErrorLogLine(result);
+        assert(!line.empty());
+        std::puts(line.c_str());
+        return 0;
+    }
     const auto preview = lapboard::PostPreviewTlb2Https("{\"header\":{\"format\":\"TLB2\"}}");
     assert(preview.outcome == lapboard::UploadOutcome::HttpResponse && preview.httpStatus == 200);
     assert(preview.body == "{\"result\":\"saved\"}" && requests == 1);
     assert(seenHost == L"thelapboard.com" && seenPort == 443 && seenPath == L"/preview/lapboard/v2/laps");
+    assert(seenUserAgent == L"TheLapBoardPreview/" TLB_WIDE(TLB_PREVIEW_VERSION_TEXT));
     assert(flags & WINHTTP_FLAG_SECURE);
     assert(seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB2\r\n");
     assert(sent == "{\"header\":{\"format\":\"TLB2\"}}");
 
     reads = 0;
+    const auto production = lapboard::PostTlb2Https("{\"header\":{\"format\":\"TLB2\"}}");
+    assert(production.outcome == lapboard::UploadOutcome::HttpResponse && requests == 2);
+    assert(seenHost == L"thelapboard.com" && seenPort == 443 && seenPath == L"/lapboard/v2/laps");
+    assert(seenUserAgent == L"TheLapBoard/" TLB_WIDE(TLB_PRODUCTION_VERSION_TEXT));
+    assert(seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB2\r\n");
+    assert(sent == "{\"header\":{\"format\":\"TLB2\"}}");
+
+    reads = 0;
     const auto live = lapboard::PostTlb1Https(L"thelapboard.com", 443, L"/lapboard/v1/laps", "tlb1");
-    assert(live.outcome == lapboard::UploadOutcome::HttpResponse && requests == 2);
+    assert(live.outcome == lapboard::UploadOutcome::HttpResponse && requests == 3);
+    assert(seenUserAgent == L"TheLapBoard/" TLB_WIDE(TLB_PRODUCTION_VERSION_TEXT));
     assert(seenPath == L"/lapboard/v1/laps" &&
            seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB1\r\n");
     const auto empty = lapboard::PostPreviewTlb2Https("");
-    assert(empty.outcome == lapboard::UploadOutcome::TransportError && requests == 2);
+    assert(empty.outcome == lapboard::UploadOutcome::TransportError && requests == 3);
     failRedirect = true;
     const auto blocked = lapboard::PostPreviewTlb2Https("tlb2");
     assert(blocked.outcome == lapboard::UploadOutcome::TransportError &&
-           blocked.stage == "disable redirects" && requests == 2);
+           blocked.stage == "disable redirects" && requests == 3);
 }

@@ -4,11 +4,10 @@
 #include "lap_display.h"
 #include "race_lifecycle.h"
 #include "startup_wait.h"
-#ifdef THELAPBOARD_PREVIEW
 #include "stock_parts.h"
-#endif
 #include "submission.h"
 #include "upload_ack.h"
+#include "version.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -21,11 +20,7 @@
 #include <stdexcept>
 
 namespace {
-#ifdef THELAPBOARD_PREVIEW
-constexpr char kVersion[] = "0.2.0-preview";
-#else
-constexpr char kVersion[] = "0.1.1";
-#endif
+constexpr char kVersion[] = TLB_VERSION_TEXT;
 constexpr uintptr_t kTrackManager = 0x365ad70;
 const FH2ModApi* g_api = nullptr;
 FH2Mod* g_mod = nullptr;
@@ -34,12 +29,12 @@ std::atomic<DWORD> g_gameThread{0};
 std::atomic<bool> g_invalid{false}, g_stopping{false};
 #ifdef THELAPBOARD_PREVIEW
 std::atomic<bool> g_enabled{false};
-lapboard::StockPartBaselines g_stockParts;
-std::atomic<unsigned> g_stockErrors{0};
-std::atomic<bool> g_stockFailed{false};
 #else
 std::atomic<bool> g_enabled{true};
 #endif
+lapboard::StockPartBaselines g_stockParts;
+std::atomic<unsigned> g_stockErrors{0};
+std::atomic<bool> g_stockFailed{false};
 std::atomic<bool> g_cleanupRequested{false};
 std::atomic<unsigned> g_submitting{0};
 HANDLE g_stop = nullptr;
@@ -53,11 +48,9 @@ struct Run {
     uintptr_t entity = 0, clock = 0;
     std::uint64_t participant = 0, hudTick = 0;
     bool singleLap = false, metadataKnown = false;
-#ifdef THELAPBOARD_PREVIEW
     lapboard::RaceIdentity identity{};
     lapboard::RacePartTracker parts;
     bool partsError = false;
-#endif
 };
 Run* g_run = nullptr;
 using StateFn = uintptr_t (*)(void*);
@@ -90,13 +83,10 @@ void abortRun(const char* reason) {
     g_run->participant = g_run->hudTick = 0;
     g_run->singleLap = g_run->metadataKnown = false;
     g_run->metadata = {};
-#ifdef THELAPBOARD_PREVIEW
     g_run->parts.End();
     g_run->partsError = false;
-#endif
 }
 
-#ifdef THELAPBOARD_PREVIEW
 void stockParts(FH2Context* ctx, void*) try {
     if (!ctx || g_stopping.load(std::memory_order_acquire)) return;
     const auto car = static_cast<std::int32_t>(ctx->rsi);
@@ -119,7 +109,7 @@ void stockParts(FH2Context* ctx, void*) try {
     }
 } catch (const std::system_error&) {
     g_stockFailed.store(true, std::memory_order_release);
-    log("error: stock baseline synchronization failed; preview laps disabled");
+    log("error: stock baseline synchronization failed; laps disabled");
 }
 
 bool observeParts() {
@@ -137,12 +127,11 @@ bool observeParts() {
         !g_run->parts.Observe(entity, participant, snapshot)) {
         g_run->parts.Reject();
         g_run->partsError = true;
-        log("error: player parts changed or could not be verified; preview lap rejected");
+        log("error: player parts changed or could not be verified; lap rejected");
         return false;
     }
     return true;
 }
-#endif
 
 bool gameThread() {
     if (g_stopping.load()) {
@@ -251,21 +240,12 @@ void raceOptions(FH2Context* ctx, void*) {
     const bool identified = targetWorld() && field(static_cast<uintptr_t>(ctx->r13), 0xb0, event) &&
         field(static_cast<uintptr_t>(ctx->rbx), 0x128, track) &&
         field(static_cast<uintptr_t>(ctx->rbx), 0x148, route);
-#ifdef THELAPBOARD_PREVIEW
     const bool target = identified && event > 0 && track > 0 && route >= 0;
     g_run->identity = target ? lapboard::RaceIdentity{10000, track, route, event}
                              : lapboard::RaceIdentity{};
-#else
-    const bool target = identified &&
-        event == 90750 && track == 10075 && route == 5075;
-#endif
     g_run->flow.Setup(target);
     if (target) {
-#ifdef THELAPBOARD_PREVIEW
-        log("preview race setup identified; waiting for race mode and start");
-#else
-        log("Dunsfold Power Lap setup identified; waiting for race mode and start");
-#endif
+        log("Power Lap race setup identified; waiting for race mode and start");
     }
 }
 
@@ -292,18 +272,12 @@ uintptr_t startRace(void* self) {
             } else {
                 const bool nitro = g_api->mod_version("NitroSystem") != nullptr;
                 const void* control = nitro ? g_api->get_interface("NitroSystem.Control", 1) : nullptr;
-#ifdef THELAPBOARD_PREVIEW
-                const auto result = g_run->capture.BeginPreview(g_run->identity,
-#else
-                const auto result = g_run->capture.Begin({10000, 10075, 5075, 90750},
-#endif
+                const auto result = g_run->capture.BeginTlb2(g_run->identity,
                     true, nitro, control, barrelState());
                 if (result != lapboard::CaptureStart::Started)
                     abortRun("error: Nitro control is unavailable; Power Lap rejected");
                 else {
-#ifdef THELAPBOARD_PREVIEW
                     g_run->parts.Begin();
-#endif
                     log("Power Lap capture started; checkpoint-only telemetry");
                 }
             }
@@ -337,9 +311,7 @@ void hud(FH2Context* ctx, void*) {
     g_run->hudTick = GetTickCount64();
     g_run->singleLap = lapCount(view, 0x120, current) && lapCount(view, 0x128, total) &&
         current == 1 && total == 1;
-#ifdef THELAPBOARD_PREVIEW
     observeParts();
-#endif
 }
 
 void checkpoint(FH2Context* ctx, void*) try {
@@ -353,12 +325,10 @@ void checkpoint(FH2Context* ctx, void*) try {
     const auto now = GetTickCount64();
     const auto entity = g_run->entity, clock = g_run->clock;
     if (!observeMods()) return;
-#ifdef THELAPBOARD_PREVIEW
     if (!observeParts()) {
-        abortRun("error: preview car parts unavailable; lap rejected");
+        abortRun("error: player car parts unavailable; lap rejected");
         return;
     }
-#endif
     if (!field(static_cast<uintptr_t>(ctx->rbp), 8, raw) ||
         !field(static_cast<uintptr_t>(ctx->rbp), 0, participant) ||
         !g_run->hudTick || now < g_run->hudTick || now - g_run->hudTick > 500 ||
@@ -422,18 +392,17 @@ void bestLap(FH2Context* ctx, void*) try {
         abortRun("error: official single-lap result or native player name unavailable; lap rejected");
         return;
     }
-#ifdef THELAPBOARD_PREVIEW
     if (!observeParts()) {
-        abortRun("error: preview car parts unavailable at result; lap rejected");
+        abortRun("error: player car parts unavailable at result; lap rejected");
         return;
     }
     if (g_stockFailed.load(std::memory_order_acquire)) {
-        abortRun("error: stock baseline synchronization failed; preview lap rejected");
+        abortRun("error: stock baseline synchronization failed; lap rejected");
         return;
     }
     const auto comparison = g_run->parts.Compare(g_stockParts);
     if (comparison == lapboard::PartComparison::Unavailable) {
-        abortRun("error: preview stock baseline unavailable or conflicting; lap rejected");
+        abortRun("error: stock baseline unavailable or conflicting; lap rejected");
         return;
     }
     const lapboard::Tlb2Fields fields{static_cast<std::uint64_t>(g_run->identity.world),
@@ -444,11 +413,6 @@ void bestLap(FH2Context* ctx, void*) try {
         static_cast<std::uint64_t>(std::llround(seconds * 1000)), g_run->metadata,
         fields, *g_queue.load(std::memory_order_acquire));
     g_run->parts.End();
-#else
-    const auto result = lapboard::FinishAndQueue(g_run->capture,
-        static_cast<std::uint64_t>(std::llround(seconds * 1000)), g_run->metadata,
-        *g_queue.load(std::memory_order_acquire));
-#endif
     g_run->flow.AbortRun();
     if (result.status != lapboard::SubmissionStatus::Queued) {
         log(("error: Power Lap was not queued: " + result.error).c_str());
@@ -464,12 +428,10 @@ void bestLap(FH2Context* ctx, void*) try {
 } catch (const std::ios_base::failure&) {
     log("error: lap JSON formatting failed");
     abortRun("incomplete capture discarded after formatting failure");
-#ifdef THELAPBOARD_PREVIEW
 } catch (const std::system_error&) {
     g_stockFailed.store(true, std::memory_order_release);
     log("error: stock baseline synchronization failed");
-    abortRun("preview capture discarded after synchronization failure");
-#endif
+    abortRun("capture discarded after synchronization failure");
 }
 
 void tick(FH2Context*, void*) {
@@ -550,9 +512,7 @@ bool installHooks() {
         {0x2e1520, "\x48\x8b\x81\x98\x00\x00\x00\xc3", 8},
         {0x2e2e90, "\x48\x8b\x81\x88\x04\x00\x00\xc3", 8},
         {0x2175d0, "\x48\x89\x4c\x24\x08\x57\x48\x83\xec", 9},
-#ifdef THELAPBOARD_PREVIEW
         {0x104da41, "\x49\x8b\x0f\x48\x85\xc9", 6},
-#endif
     };
     for (const auto& signature : signatures) {
         char actual[9]{};
@@ -568,9 +528,7 @@ bool installHooks() {
     const auto instruction = [&](uintptr_t rva, const char* name, FH2InstructionFn callback) {
         return g_api->hook_instruction(g_mod, name, reinterpret_cast<void*>(g_base + rva), callback, nullptr);
     };
-#ifdef THELAPBOARD_PREVIEW
-    if (!instruction(0x104da41, "Preview stock parts", stockParts)) return false;
-#endif
+    if (!instruction(0x104da41, "Stock parts", stockParts)) return false;
     if (!instruction(0x46e432, "Power Lap identity", raceOptions) ||
         !instruction(0x47d4b8, "Power Lap checkpoint", checkpoint) ||
         !instruction(0xbd23e5, "Power Lap official result", bestLap) ||
@@ -626,7 +584,7 @@ DWORD runWorker() {
 #ifdef THELAPBOARD_PREVIEW
         return lapboard::PostPreviewTlb2Https(body);
 #else
-        return lapboard::PostTlb1Https(L"thelapboard.com", 443, L"/lapboard/v1/laps", body);
+        return lapboard::PostTlb2Https(body);
 #endif
     });
     struct QueueLifetime {
@@ -648,7 +606,7 @@ DWORD runWorker() {
 #ifdef THELAPBOARD_PREVIEW
     log("preview Power Lap capture ready; uploads disabled by default");
 #else
-    log("Power Lap capture ready; enabled uploads to https://thelapboard.com");
+    log("Power Lap capture ready; uploads enabled to https://thelapboard.com");
 #endif
     DWORD wait = WAIT_TIMEOUT;
     while ((wait = WaitForSingleObject(g_stop, 100)) == WAIT_TIMEOUT) {
@@ -662,6 +620,8 @@ DWORD runWorker() {
                 static_cast<unsigned long long>(result.id), status, result.httpStatus,
                 result.systemError, result.stage.c_str());
             log(message);
+            const auto detail = lapboard::ReceiverErrorLogLine(result);
+            if (!detail.empty()) log(detail.c_str());
             if (g_api->set_mod_description) g_api->set_mod_description(g_mod, message);
         }
     }

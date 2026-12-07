@@ -63,11 +63,11 @@ int main() {
     assert(session.Finish(21000, result));
     assert(!result.lap.nitroInitialized && result.lap.nitroUsedKnown && !result.lap.nitroBlockRequested);
 
-    assert(session.BeginPreview({10001, 10075, 5075, 90750}, true, false, nullptr, barrel) ==
+    assert(session.BeginTlb2({10001, 10075, 5075, 90750}, true, false, nullptr, barrel) ==
            CaptureStart::WrongEvent);
-    assert(session.BeginPreview({10000, 0, 5075, 90750}, true, false, nullptr, barrel) ==
+    assert(session.BeginTlb2({10000, 0, 5075, 90750}, true, false, nullptr, barrel) ==
            CaptureStart::WrongEvent);
-    assert(session.BeginPreview({10000, 10076, 0, 90751}, true, false, nullptr, barrel) ==
+    assert(session.BeginTlb2({10000, 10076, 0, 90751}, true, false, nullptr, barrel) ==
            CaptureStart::Started);
     gates(session);
     assert(session.Finish(21000, result));

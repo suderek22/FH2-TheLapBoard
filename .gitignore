@@ -6,6 +6,7 @@
 !/build.bat
 !/test.bat
 !/version.rc
+!/version.h
 !/TheLapBoard.cpp
 !/capture_session.h
 !/game_name.h

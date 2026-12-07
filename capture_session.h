@@ -32,17 +32,17 @@ public:
         return BeginImpl(identity, modsReady, nitroLoaded, nitroControl, barrelRoll, false);
     }
 
-    CaptureStart BeginPreview(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
-                              const void* nitroControl, const ModState& barrelRoll) {
+    CaptureStart BeginTlb2(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
+                           const void* nitroControl, const ModState& barrelRoll) {
         return BeginImpl(identity, modsReady, nitroLoaded, nitroControl, barrelRoll, true);
     }
 
 private:
     CaptureStart BeginImpl(const RaceIdentity& identity, bool modsReady, bool nitroLoaded,
-                           const void* nitroControl, const ModState& barrelRoll, bool preview) {
+                           const void* nitroControl, const ModState& barrelRoll, bool tlb2) {
         Abort();
-        const bool started = preview
-            ? recorder_.BeginPreview(identity.world, identity.track, identity.route, identity.event)
+        const bool started = tlb2
+            ? recorder_.BeginTlb2(identity.world, identity.track, identity.route, identity.event)
             : recorder_.Begin(identity.world, identity.track, identity.route, identity.event);
         if (!started)
             return CaptureStart::WrongEvent;

@@ -59,7 +59,7 @@ public:
         return true;
     }
 
-    bool BeginPreview(int world, int raceTrack, int route, int event) {
+    bool BeginTlb2(int world, int raceTrack, int route, int event) {
         Reset();
         if (world != 10000 || raceTrack <= 0 || route < 0 || event <= 0) return false;
         recording_ = true;
