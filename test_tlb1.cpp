@@ -30,12 +30,44 @@ int main(int argc, char** argv) {
     assert(recorder.Finish(21000, lap));
     const auto json = EncodeTlb1(metadata, lap);
 
+    const Tlb2Fields fields{10000, 10075, 90750, CarMod::Stock};
+    const auto json2 = EncodeTlb2(metadata, lap, fields);
+    if (argc == 2 && std::string(argv[1]) == "--tlb2-sample") {
+        std::cout << json2;
+        return 0;
+    }
+    assert(json2.find("\"format\":\"TLB2\",\"environment\":10000,\"track\":10075,\"event\":90750") != std::string::npos);
+    assert(json2.find("\"carMod\":0,\"altCarId\":null") != std::string::npos);
+    auto modified = fields;
+    modified.carMod = CarMod::Modified;
+    assert(EncodeTlb2(metadata, lap, modified).find("\"carMod\":1,\"altCarId\":null") != std::string::npos);
+
     if (argc == 2 && (std::string(argv[1]) == "--sample" || checkpointSample || blockedSample)) {
         std::cout << json;
         return 0;
     }
 
     bool rejected = false;
+    const Tlb2Fields unknown{10000, 10075, 90750};
+    try { EncodeTlb2(metadata, lap, unknown); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+    rejected = false;
+    auto badFields = fields;
+    badFields.carMod = static_cast<CarMod>(2);
+    try { EncodeTlb2(metadata, lap, badFields); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+    rejected = false;
+    badFields = fields;
+    badFields.track = 0;
+    try { EncodeTlb2(metadata, lap, badFields); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+    rejected = false;
+    badFields = fields;
+    badFields.event = 9007199254740992ULL;
+    try { EncodeTlb2(metadata, lap, badFields); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+
+    rejected = false;
     auto invalid = metadata;
     invalid.playerName = std::string("\xc3", 1);
     try { EncodeTlb1(invalid, lap); } catch (const std::invalid_argument&) { rejected = true; }
