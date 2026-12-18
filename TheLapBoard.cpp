@@ -372,6 +372,26 @@ void checkpoint(FH2Context* ctx, void*) try {
     abortRun("error: checkpoint weather metadata formatting failed; lap rejected");
 }
 
+#ifdef THELAPBOARD_PREVIEW
+bool resolveSourceId(std::uint64_t carId, std::uint64_t& sourceId, std::string& error) {
+    if (carId > static_cast<std::uint64_t>((std::numeric_limits<std::int32_t>::max)())) {
+        error = "Runtime car ID is out of range.";
+        return false;
+    }
+    FH2CarInfo info{};
+    info.size = sizeof(info);
+    const int result = g_api->car_info(static_cast<std::int32_t>(carId), &info);
+    if ((result != 0 && result != 1) || info.size < offsetof(FH2CarInfo, source_id) + sizeof(info.source_id) ||
+        info.car_id != static_cast<std::int32_t>(carId) || info.source_id < 0 ||
+        (result == 0 && info.source_id != 0)) {
+        error = "Platform car information is unavailable or invalid; lap rejected.";
+        return false;
+    }
+    sourceId = static_cast<std::uint64_t>(info.source_id);
+    return true;
+}
+#endif
+
 void bestLap(FH2Context* ctx, void*) try {
     struct SubmissionLease {
         // Stop and lease operations share a total order before queue destruction.
@@ -409,9 +429,15 @@ void bestLap(FH2Context* ctx, void*) try {
         static_cast<std::uint64_t>(g_run->identity.track), static_cast<std::uint64_t>(g_run->identity.event),
         comparison == lapboard::PartComparison::Matches ? lapboard::CarMod::Stock
                                                         : lapboard::CarMod::Modified};
+#ifdef THELAPBOARD_PREVIEW
+    const auto result = lapboard::FinishAndQueueTlb3(g_run->capture,
+        static_cast<std::uint64_t>(std::llround(seconds * 1000)), g_run->metadata,
+        fields, *g_queue.load(std::memory_order_acquire), resolveSourceId);
+#else
     const auto result = lapboard::FinishAndQueueTlb2(g_run->capture,
         static_cast<std::uint64_t>(std::llround(seconds * 1000)), g_run->metadata,
         fields, *g_queue.load(std::memory_order_acquire));
+#endif
     g_run->parts.End();
     g_run->flow.AbortRun();
     if (result.status != lapboard::SubmissionStatus::Queued) {
@@ -582,7 +608,7 @@ DWORD runWorker() {
     }
     lapboard::UploadQueue queue([](const std::string& body) {
 #ifdef THELAPBOARD_PREVIEW
-        return lapboard::PostPreviewTlb2Https(body);
+        return lapboard::PostPreviewTlb3Https(body);
 #else
         return lapboard::PostTlb2Https(body);
 #endif
@@ -658,6 +684,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
         !api->get_interface || !api->mod_version || !api->playing_online || !api->add_setting ||
         !api->hook_instruction || !api->hook_function || !api->enable_hooks || !api->disable_hooks)
         return 1;
+#ifdef THELAPBOARD_PREVIEW
+    if (api->api_version < 13 ||
+        api->size < offsetof(FH2ModApi, car_info) + sizeof(api->car_info) || !api->car_info)
+        return 1;
+#endif
 
     FH2ModInfo info = {};
     info.size = sizeof(info);
@@ -668,7 +699,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
 #endif
     info.version = kVersion;
     info.github_repo = "suderek22/FH2-TheLapBoard";
+#ifdef THELAPBOARD_PREVIEW
+    info.platform_version = "2.9.4";
+#else
     info.platform_version = "2.9.1";
+#endif
     info.check_updates =
 #ifdef THELAPBOARD_PREVIEW
         0;

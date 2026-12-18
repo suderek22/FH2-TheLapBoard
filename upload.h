@@ -26,6 +26,7 @@ UploadResult PostTlb1Https(const std::wstring& host, unsigned short port,
                           const std::wstring& path, const std::string& body);
 UploadResult PostTlb2Https(const std::string& body);
 UploadResult PostPreviewTlb2Https(const std::string& body);
+UploadResult PostPreviewTlb3Https(const std::string& body);
 
 enum class QueueStatus { Accepted, Full, Invalid };
 

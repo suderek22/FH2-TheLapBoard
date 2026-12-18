@@ -31,14 +31,15 @@ names, timing, encoding, lifecycle, startup waiting, acknowledgement parsing and
 queue using synthetic memory and fake senders. It makes no network requests
 and does not need a database or hosting account.
 
-To build the v0.2.0-rc.1 preview separately, run `.\build.bat preview`.
+To build the TLB3 preview separately, set `FH2MOD_SDK` to an API 13 SDK
+(platform 2.9.4 with `car_info`), then run `.\build.bat preview`.
 It produces `build\preview\TheLapBoard.dll` without changing the production
 build. `version.h` supplies the mod/resource version and the version used by
 each transport's HTTP user agent. The preview DLL is marked prerelease in
 Windows file properties. The preview has its own mod identity and its **Preview Power Lap uploads**
 setting defaults to Off. It refuses to enable capture if the live uploader or
-wheel probe is loaded and sends TLB2 only to the fixed `/preview/lapboard/v2/laps`
-endpoint. That endpoint and its test tables are deployed and have been tested.
+wheel probe is loaded and sends TLB3 only to the fixed `/preview/lapboard/v3/laps`
+endpoint.
 Enabling the setting sends real player telemetry to that endpoint.
 
 Both builds compare 43 observed physics-part IDs and wheel style against
@@ -89,8 +90,14 @@ uploader, trace diagnostic and wheel probe before starting the preview.
 Enable **Preview Power Lap uploads** for each new game process before a race;
 it deliberately starts Off.
 
-TLB2 includes the runtime environment, track and event, `carMod` (0 for observed
-stock parts, 1 for modified) and `altCarId: null`. The receiver independently
+TLB3 includes the runtime environment, track and event, `carMod` (0 for observed
+stock parts, 1 for modified), the runtime car ID and the platform car pack's
+`source_id` as `altCarId` (or null if none is reported). The preview requires
+platform API 13 and rejects laps if the active car lookup fails. The receiver
+uses the source ID as the catalog and leaderboard identity when present, and
+rejects unknown catalog IDs. The platform reports malformed pack source IDs as
+zero, indistinguishable from an absent source ID; pack authors must verify them.
+The receiver independently
 retains the player's best per car on All Cars and Stock Cars. A slower stock
 lap can improve Stock Cars without replacing a faster modified All Cars lap.
 Historical laps with unknown modification status are not treated as stock.

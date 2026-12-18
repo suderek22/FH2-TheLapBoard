@@ -103,8 +103,14 @@ int main(int argc, char** argv) {
     assert(sent == "{\"header\":{\"format\":\"TLB2\"}}");
 
     reads = 0;
+    const auto preview3 = lapboard::PostPreviewTlb3Https("{\"header\":{\"format\":\"TLB3\"}}");
+    assert(preview3.outcome == lapboard::UploadOutcome::HttpResponse && requests == 2);
+    assert(seenPath == L"/preview/lapboard/v3/laps");
+    assert(seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB3\r\n");
+
+    reads = 0;
     const auto production = lapboard::PostTlb2Https("{\"header\":{\"format\":\"TLB2\"}}");
-    assert(production.outcome == lapboard::UploadOutcome::HttpResponse && requests == 2);
+    assert(production.outcome == lapboard::UploadOutcome::HttpResponse && requests == 3);
     assert(seenHost == L"thelapboard.com" && seenPort == 443 && seenPath == L"/lapboard/v2/laps");
     assert(seenUserAgent == L"TheLapBoard/" TLB_WIDE(TLB_PRODUCTION_VERSION_TEXT));
     assert(seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB2\r\n");
@@ -112,14 +118,14 @@ int main(int argc, char** argv) {
 
     reads = 0;
     const auto live = lapboard::PostTlb1Https(L"thelapboard.com", 443, L"/lapboard/v1/laps", "tlb1");
-    assert(live.outcome == lapboard::UploadOutcome::HttpResponse && requests == 3);
+    assert(live.outcome == lapboard::UploadOutcome::HttpResponse && requests == 4);
     assert(seenUserAgent == L"TheLapBoard/" TLB_WIDE(TLB_PRODUCTION_VERSION_TEXT));
     assert(seenPath == L"/lapboard/v1/laps" &&
            seenHeaders == L"Content-Type: application/json\r\nX-LapBoard-Format: TLB1\r\n");
     const auto empty = lapboard::PostPreviewTlb2Https("");
-    assert(empty.outcome == lapboard::UploadOutcome::TransportError && requests == 3);
+    assert(empty.outcome == lapboard::UploadOutcome::TransportError && requests == 4);
     failRedirect = true;
     const auto blocked = lapboard::PostPreviewTlb2Https("tlb2");
     assert(blocked.outcome == lapboard::UploadOutcome::TransportError &&
-           blocked.stage == "disable redirects" && requests == 3);
+           blocked.stage == "disable redirects" && requests == 4);
 }

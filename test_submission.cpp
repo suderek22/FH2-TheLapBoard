@@ -13,6 +13,16 @@ static bool nitroBlocked = false;
 static void SetBlocked(const char*, int blocked) { nitroBlocked = blocked != 0; }
 static const NitroControlPrefix control{sizeof(NitroControlPrefix), SetBlocked};
 
+static bool sourceId(std::uint64_t id, std::uint64_t& source, std::string&) {
+    assert(id == 2034);
+    source = 1335;
+    return true;
+}
+static bool sourceUnavailable(std::uint64_t, std::uint64_t&, std::string& error) {
+    error = "Source lookup failed.";
+    return false;
+}
+
 static void capture(CaptureSession& session, bool nitro = false) {
     const RaceIdentity identity{10000, 10075, 5075, 90750};
     const ModState barrel{true, false, true, false};
@@ -96,6 +106,26 @@ int main(int argc, char** argv) {
             std::cout << previewJson;
             return 0;
         }
+    }
+
+    {
+        std::promise<std::string> sentTlb3;
+        auto bodyTlb3 = sentTlb3.get_future();
+        UploadQueue previewQueue([&](const std::string& value) {
+            sentTlb3.set_value(value);
+            return UploadResult{};
+        });
+        const Tlb2Fields fields{10000, 10075, 90750, CarMod::Stock};
+        capture(session, true);
+        const auto failed = FinishAndQueueTlb3(session, 21000, metadata, fields, previewQueue, sourceUnavailable);
+        assert(failed.status == SubmissionStatus::EncodingFailed && failed.error == "Source lookup failed.");
+        assert(!nitroBlocked && bodyTlb3.wait_for(0s) == std::future_status::timeout);
+        capture(session);
+        assert(FinishAndQueueTlb3(session, 21000, metadata, fields, previewQueue, sourceId).status == SubmissionStatus::Queued);
+        assert(bodyTlb3.wait_for(5s) == std::future_status::ready);
+        const auto json3 = bodyTlb3.get();
+        assert(json3.find("\"format\":\"TLB3\"") != std::string::npos);
+        assert(json3.find("\"carId\":2034,\"carMod\":0,\"altCarId\":1335") != std::string::npos);
     }
 
     std::promise<void> started, release;

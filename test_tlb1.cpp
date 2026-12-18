@@ -38,6 +38,10 @@ int main(int argc, char** argv) {
     }
     assert(json2.find("\"format\":\"TLB2\",\"environment\":10000,\"track\":10075,\"event\":90750") != std::string::npos);
     assert(json2.find("\"carMod\":0,\"altCarId\":null") != std::string::npos);
+    const auto json3 = EncodeTlb3(metadata, lap, fields, 1335);
+    assert(json3.find("\"format\":\"TLB3\"") != std::string::npos);
+    assert(json3.find("\"carId\":2034,\"carMod\":0,\"altCarId\":1335") != std::string::npos);
+    assert(EncodeTlb3(metadata, lap, fields, 0).find("\"altCarId\":null") != std::string::npos);
     auto modified = fields;
     modified.carMod = CarMod::Modified;
     assert(EncodeTlb2(metadata, lap, modified).find("\"carMod\":1,\"altCarId\":null") != std::string::npos);

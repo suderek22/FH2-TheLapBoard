@@ -100,6 +100,12 @@ UploadResult PostPreviewTlb2Https(const std::string& body) {
                      L"TheLapBoardPreview/" TLB_WIDE(TLB_PREVIEW_VERSION_TEXT));
 }
 
+UploadResult PostPreviewTlb3Https(const std::string& body) {
+    return postHttps(L"thelapboard.com", 443, L"/preview/lapboard/v3/laps", body,
+                     L"Content-Type: application/json\r\nX-LapBoard-Format: TLB3\r\n",
+                     L"TheLapBoardPreview/" TLB_WIDE(TLB_PREVIEW_VERSION_TEXT));
+}
+
 UploadQueue::UploadQueue(Sender sender) : sender_(std::move(sender)) {
     if (!sender_) throw std::invalid_argument("Upload sender is required");
     worker_ = std::thread(&UploadQueue::Run, this);

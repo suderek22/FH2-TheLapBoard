@@ -10,6 +10,7 @@
 namespace lapboard {
 
 enum class SubmissionStatus { Queued, CaptureRejected, EncodingFailed, QueueFull, QueueInvalid };
+using SourceIdResolver = bool (*)(std::uint64_t, std::uint64_t&, std::string&);
 
 struct SubmissionResult {
     SubmissionStatus status;
@@ -21,7 +22,7 @@ namespace detail {
 
 inline SubmissionResult FinishAndQueue(CaptureSession& session, std::uint64_t officialTimeMs,
                                        SubmissionMetadata metadata, UploadQueue& queue,
-                                       const Tlb2Fields* fields) {
+                                       const Tlb2Fields* fields, SourceIdResolver resolve = nullptr) {
     CompletedLap completed;
     if (!session.Finish(officialTimeMs, completed))
         return {SubmissionStatus::CaptureRejected, 0, "Completed lap was rejected."};
@@ -34,7 +35,12 @@ inline SubmissionResult FinishAndQueue(CaptureSession& session, std::uint64_t of
     metadata.carId = completed.carId;
     std::string body;
     try {
-        body = fields ? EncodeTlb2(metadata, completed.lap, *fields)
+        std::uint64_t sourceId = 0;
+        std::string error;
+        if (resolve && !resolve(completed.carId, sourceId, error))
+            return {SubmissionStatus::EncodingFailed, 0, error};
+        body = resolve ? EncodeTlb3(metadata, completed.lap, *fields, sourceId)
+             : fields ? EncodeTlb2(metadata, completed.lap, *fields)
                       : EncodeTlb1(metadata, completed.lap);
     } catch (const std::invalid_argument& error) {
         return {SubmissionStatus::EncodingFailed, 0, error.what()};
@@ -61,6 +67,13 @@ inline SubmissionResult FinishAndQueueTlb2(CaptureSession& session, std::uint64_
                                            SubmissionMetadata metadata, const Tlb2Fields& fields,
                                            UploadQueue& previewQueue) {
     return detail::FinishAndQueue(session, officialTimeMs, std::move(metadata), previewQueue, &fields);
+}
+
+inline SubmissionResult FinishAndQueueTlb3(CaptureSession& session, std::uint64_t officialTimeMs,
+                                           SubmissionMetadata metadata, const Tlb2Fields& fields,
+                                           UploadQueue& previewQueue, SourceIdResolver resolve) {
+    if (!resolve) return {SubmissionStatus::EncodingFailed, 0, "Source ID lookup is unavailable."};
+    return detail::FinishAndQueue(session, officialTimeMs, std::move(metadata), previewQueue, &fields, resolve);
 }
 
 }

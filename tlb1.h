@@ -68,7 +68,8 @@ inline void JsonPosition(std::ostream& out, const Position& position) {
 inline const char* JsonBool(bool value) { return value ? "true" : "false"; }
 
 inline std::string EncodeSubmission(const SubmissionMetadata& metadata, const Lap& lap,
-                                    const Tlb2Fields* fields) {
+                                    const Tlb2Fields* fields, bool tlb3 = false,
+                                    std::uint64_t sourceId = 0) {
     if (fields && (!fields->environment || !fields->track || !fields->event ||
                    (fields->carMod != CarMod::Stock && fields->carMod != CarMod::Modified)))
         throw std::invalid_argument("Invalid TLB2 event or car modification status");
@@ -85,7 +86,7 @@ inline std::string EncodeSubmission(const SubmissionMetadata& metadata, const La
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<float>::max_digits10);
     if (fields) {
-        out << "{\"header\":{\"format\":\"TLB2\",\"environment\":";
+        out << "{\"header\":{\"format\":\"" << (tlb3 ? "TLB3" : "TLB2") << "\",\"environment\":";
         JsonTime(out, fields->environment);
         out << ",\"track\":";
         JsonTime(out, fields->track);
@@ -97,7 +98,11 @@ inline std::string EncodeSubmission(const SubmissionMetadata& metadata, const La
                "\"event\":90750,\"carId\":";
     }
     detail::JsonTime(out, metadata.carId);
-    if (fields) out << ",\"carMod\":" << static_cast<unsigned>(fields->carMod) << ",\"altCarId\":null";
+    if (fields) {
+        out << ",\"carMod\":" << static_cast<unsigned>(fields->carMod) << ",\"altCarId\":";
+        if (tlb3 && sourceId) JsonTime(out, sourceId);
+        else out << "null";
+    }
     out << ",\"playerName\":";
     detail::JsonString(out, metadata.playerName);
     out << ",\"platformVersion\":";
@@ -156,6 +161,11 @@ inline std::string EncodeTlb1(const SubmissionMetadata& metadata, const Lap& lap
 inline std::string EncodeTlb2(const SubmissionMetadata& metadata, const Lap& lap,
                               const Tlb2Fields& fields) {
     return detail::EncodeSubmission(metadata, lap, &fields);
+}
+
+inline std::string EncodeTlb3(const SubmissionMetadata& metadata, const Lap& lap,
+                              const Tlb2Fields& fields, std::uint64_t sourceId) {
+    return detail::EncodeSubmission(metadata, lap, &fields, true, sourceId);
 }
 
 }
